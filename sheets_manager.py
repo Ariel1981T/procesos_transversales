@@ -1,7 +1,4 @@
-"""
-Gestión de datos con Supabase para la Plataforma de Procesos Transversales.
-Reemplaza Google Sheets con PostgreSQL via Supabase REST API.
-"""
+
 import streamlit as st
 from datetime import datetime, timedelta
 from supabase import create_client
@@ -9,7 +6,7 @@ import config as C
 import random
 import string
 
-# ── Table name mapping ──
+
 TABLE_MAP = {
     C.HOJA_USUARIOS: "usuarios",
     C.HOJA_AUTORIZACIONES: "autorizaciones",
@@ -22,7 +19,7 @@ TABLE_MAP = {
     C.HOJA_LOG: "log_sistema",
 }
 
-# ── Column name mapping (Google Sheets names -> Supabase column names) ──
+
 COL_MAP = {
     "ID_Usuario": "id_usuario", "Nombre": "nombre", "Correo": "correo",
     "Telefono": "telefono", "Area": "area", "Rol": "rol", "Activo": "activo",
@@ -56,7 +53,7 @@ COL_MAP = {
     "Password": "password",
 }
 
-# Reverse mapping: supabase column -> Google Sheets name
+
 REV_COL_MAP = {v: k for k, v in COL_MAP.items()}
 
 
@@ -172,7 +169,7 @@ def get_next_instance_id():
     return f"{prefix}{next_num:03d}"
 
 
-# ── Business day calculations ──
+
 def add_business_days(start_date, days):
     current = start_date
     added = 0
@@ -205,12 +202,12 @@ def remaining_business_days(deadline):
     return business_days_between(today, deadline)
 
 
-# ── Initialize (no-op for Supabase, tables created via SQL) ──
+
 def init_spreadsheet():
     pass
 
 
-# ── User management ──
+
 def generate_password(length=8):
     """Generate a random password like: IMEMSA-Xx9y"""
     chars = string.ascii_letters + string.digits
@@ -277,7 +274,7 @@ def auto_register_users(activities_df):
     return new_users, discrepancies
 
 
-# ── Log ──
+
 def log_action(usuario, accion, entidad, id_entidad, detalle=""):
     try:
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
