@@ -1,7 +1,4 @@
-"""
-CSS profesional para Plataforma de Procesos Transversales IMEMSA
-Diseño replicado de la app de Motores Yamaha
-"""
+
 
 NAVY = "#0D2B6E"
 RED = "#C41E2E"
@@ -305,7 +302,7 @@ def get_css():
     """
 
 
-# ── Component Helpers ──
+
 
 def badge(text, tipo=None):
     if tipo is None:
