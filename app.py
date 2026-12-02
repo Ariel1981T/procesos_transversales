@@ -1,12 +1,8 @@
-"""
-Plataforma de Procesos Transversales — Grupo IMEMSA
-Aplicación principal
-"""
+
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
 import io
-
 import config as C
 import sheets_manager as sm
 import notifications as notif
