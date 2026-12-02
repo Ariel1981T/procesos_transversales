@@ -1,8 +1,6 @@
-"""
-Configuración global de la Plataforma de Procesos Transversales IMEMSA
-"""
 
-# ── Branding ──
+
+
 NAVY = "#0D2B6E"
 RED = "#C41E2E"
 GREEN = "#28a745"
@@ -10,7 +8,7 @@ YELLOW = "#ffc107"
 LIGHT_BG = "#F0F4FA"
 WHITE = "#FFFFFF"
 
-# ── Dominios permitidos del Grupo IMEMSA ──
+
 DOMINIOS_PERMITIDOS = [
     "@imemsa.com.mx",
     "@equipodelmar.com.mx",
@@ -18,33 +16,33 @@ DOMINIOS_PERMITIDOS = [
     "@equiposeamex.com.mx",
 ]
 
-# ── Roles del sistema ──
+
 ROLES = ["PM", "Gerente", "Responsable", "Admin"]
 
-# ── Estatus de autorizaciones ──
+
 ESTATUS_AUTORIZACION = ["Vigente", "Consumida", "Vencida", "Revocada"]
 TIPOS_AUTORIZACION = ["Nueva Plantilla", "Nueva Instancia"]
 
-# ── Estatus de plantillas ──
+
 ESTATUS_PLANTILLA = ["Borrador", "Activa", "Archivada"]
 
-# ── Estatus de instancias ──
+
 ESTATUS_INSTANCIA = ["En Proceso", "Completado", "Cancelado"]
 
-# ── Estatus de actividades ──
+
 ESTATUS_ACTIVIDAD = ["Pendiente", "Activa", "Completada", "Vencida"]
 
-# ── Vigencia por defecto de autorizaciones (días) ──
+
 VIGENCIA_AUTORIZACION_DIAS = 30
 
-# ── Días de anticipación para alerta amarilla ──
+
 DIAS_ALERTA_AMARILLA = 2
 
-# ── Columnas esperadas en el Excel de carga ──
+
 COLUMNAS_EXCEL_OBLIGATORIAS = ["No.", "Fase", "Actividad", "Responsable", "Correo", "Telefono", "Días teoricos"]
 COLUMNAS_EXCEL_OPCIONALES = ["Descripción", "Evidencia requerida"]
 
-# ── Nombres de hojas en Google Sheets ──
+
 HOJA_USUARIOS = "Usuarios"
 HOJA_AUTORIZACIONES = "Autorizaciones"
 HOJA_PLANTILLAS = "Plantillas"
@@ -55,7 +53,7 @@ HOJA_EVIDENCIAS = "Evidencias"
 HOJA_COMENTARIOS = "Comentarios"
 HOJA_LOG = "Log_Sistema"
 
-# ── Headers de cada hoja ──
+
 HEADERS = {
     HOJA_USUARIOS: ["ID_Usuario", "Nombre", "Correo", "Telefono", "Area", "Rol", "Activo", "Password"],
     HOJA_AUTORIZACIONES: ["ID_Autorizacion", "Tipo", "Solicitante", "Area", "Nombre_Proceso",
