@@ -935,7 +935,7 @@ def launch_instance_form():
         st.rerun()
 
     if submit:
-        # Validate emails
+        
         errors = []
         for ea in edited_acts:
             if not ea.get("Responsable", "").strip():
@@ -1282,7 +1282,7 @@ def _render_activity_row(act, inst, inst_evidencias, inst_comentarios, user):
                 name = ev.get("Nombre_Archivo", "archivo")
                 subido = ev.get("Subido_Por", "")
                 fecha = ev.get("Fecha_Subida", "")
-                # Append download parameter for Supabase Storage
+                
                 dl_url = f"{url}?download={name}" if "supabase" in url else url
                 col_info, col_btn = st.columns([3, 1])
                 with col_info:
@@ -1652,7 +1652,7 @@ def page_calendario():
     instances = sm.get_all_records(C.HOJA_INSTANCIAS)
     avances = sm.get_all_records(C.HOJA_AVANCE)
 
-    # Filter by role
+    
     if rol == "Responsable":
         my_inst_ids = set(a.get("ID_Instancia") for a in avances
                           if a.get("Correo", "").strip().lower() == email)
