@@ -27,37 +27,6 @@ imemsa-procesos/
     └── config.toml         # Configuración de Streamlit
 ```
 
-## 🚀 Despliegue
-
-### 1. Crear Google Spreadsheet
-- Crear un nuevo Google Spreadsheet vacío
-- Compartirlo con el correo de la Service Account (permisos de Editor)
-- Copiar el ID del spreadsheet (de la URL)
-
-### 2. Subir a GitHub
-```bash
-git init
-git add .
-git commit -m "Plataforma de Procesos Transversales v1.0"
-git remote add origin https://github.com/TU-USUARIO/imemsa-procesos.git
-git push -u origin main
-```
-
-### 3. Configurar Streamlit Cloud
-- Conectar el repositorio en [share.streamlit.io](https://share.streamlit.io)
-- En Settings > Secrets, pegar el contenido de `secrets_template.toml` con valores reales
-- Deploy
-
-### 4. Inicializar Base de Datos
-- Ingresar a la app como Admin
-- Ir a ⚙️ Admin > Inicializar BD
-- Esto crea las 9 hojas con sus encabezados
-
-### 5. Crear Primer Usuario
-- En Google Sheets, agregar manualmente el primer usuario Admin en la hoja `Usuarios`:
-  ```
-  USR-001 | Tu Nombre | tucorreo@imemsa.com.mx | 5500000000 | TI | Admin | Sí
-  ```
 
 ## 👥 Roles
 
