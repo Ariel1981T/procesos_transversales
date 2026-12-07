@@ -1196,7 +1196,7 @@ def page_ver_instancia():
     with col_back:
         if st.button("← Regresar", use_container_width=True):
             st.session_state.selected_instance = None
-            st.session_state.page = "mis_procesos"
+            st.session_state.page = st.session_state.get("prev_page", "mis_procesos")
             st.rerun()
 
     
