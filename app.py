@@ -1108,6 +1108,19 @@ def page_mis_procesos():
         filtered = [i for i in filtered if search_l in str(i.get("ID_Instancia", "")).lower()
                     or search_l in str(i.get("Nombre_Instancia", "")).lower()]
 
+        css_filas = """
+    div[class*="st-key-fila_"] {position: relative !important; background: #FFFFFF;
+        border-radius: 12px; border-top: 3px solid #1E3A8A; padding: 14px 16px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);}
+    div[class*="st-key-fila_"]:hover {box-shadow: 0 4px 12px rgba(0,0,0,0.12); transform: translateY(-2px); transition: .15s;}
+    div[class*="st-key-fila_"] div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {
+        position: absolute !important; inset: 0 !important; z-index: 10 !important;
+        width: 100% !important; height: 100% !important; margin: 0 !important;}
+    div[class*="st-key-fila_"] div[data-testid="stButton"], div[class*="st-key-fila_"] button {
+        width: 100% !important; height: 100% !important; opacity: 0 !important; cursor: pointer !important;}
+    """
+    st.markdown("<" + "style>" + css_filas + "</" + "style>", unsafe_allow_html=True)
+
     for inst in filtered:
         folio = inst.get("ID_Instancia", "")
         pct = inst.get("Porcentaje_Avance", 0)
@@ -1117,8 +1130,8 @@ def page_mis_procesos():
             pct = 0
         estatus = inst.get("Estatus", "En Proceso")
 
-        with st.container():
-            c1, c2, c3, c4 = st.columns([2.5, 3, 1.5, 1])
+        with st.container(key=f"fila_{folio}"):
+            c1, c2, c3 = st.columns([2.5, 3, 1.5])
             with c1:
                 st.markdown(f"**📋 {folio}**")
                 st.caption(inst.get("Nombre_Instancia", ""))
@@ -1127,14 +1140,11 @@ def page_mis_procesos():
             with c3:
                 st.markdown(badge(estatus), unsafe_allow_html=True)
                 st.caption(f"Creado: {inst.get('Fecha_Creacion', '')}")
-            with c4:
-                if st.button("Ver ➜", key=f"vp_{folio}"):
-                    st.session_state.selected_instance = folio
-                    st.session_state.page = "ver_instancia"
-                    st.rerun()
-            st.divider()
-
-
+            if st.button("Abrir", key=f"abrir_{folio}"):
+                st.session_state.selected_instance = folio
+                st.session_state.page = "ver_instancia"
+                st.rerun()
+        st.divider()
 
 def page_ver_instancia():
     inst_id = st.session_state.get("selected_instance")
