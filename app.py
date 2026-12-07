@@ -1108,7 +1108,7 @@ def page_mis_procesos():
         filtered = [i for i in filtered if search_l in str(i.get("ID_Instancia", "")).lower()
                     or search_l in str(i.get("Nombre_Instancia", "")).lower()]
 
-        css_filas = """
+    css_filas = """
     div[class*="st-key-fila_"] {position: relative !important; background: #FFFFFF;
         border-radius: 12px; border-top: 3px solid #1E3A8A; padding: 14px 16px;
         box-shadow: 0 1px 4px rgba(0,0,0,0.08);}
