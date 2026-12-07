@@ -1545,10 +1545,67 @@ def pm_dashboard():
 
 
 def pm_usuarios():
+
     users = sm.get_all_records(C.HOJA_USUARIOS)
     if users:
-        df = pd.DataFrame(users)
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        vista = pd.DataFrame(users)
+        if "Password" in vista:
+            vista["Password"] = [x.get("Password", "") if st.session_state.get(f"ver_{x.get('ID_Usuario','')}") else "••••••••" for x in users]
+        sel = st.dataframe(vista, use_container_width=True, hide_index=True,
+                           on_select="rerun", selection_mode="single-row", key="tabla_usuarios")
+        filas = sel.selection.rows
+        if filas:
+            u = users[filas[0]]
+            uid = u.get("ID_Usuario", "")
+            activo = str(u.get("Activo", "")).strip().lower() != "no"
+            st.markdown(f"**Seleccionado:** {u.get('Nombre','')} · {u.get('Correo','')}")
+            b1, b2, b3, b4, b5, b6 = st.columns([1.2, 1, 1, 1.4, 1.2, 1])
+
+            b1.toggle("👁️ Ver contraseña", key=f"ver_{uid}")
+
+            if b2.button("🚫 Desactivar" if activo else "✅ Activar", use_container_width=True):
+                if uid == st.session_state.user["ID_Usuario"]:
+                    st.error("No puedes desactivarte a ti misma.")
+                else:
+                    sm.update_cell_by_id(C.HOJA_USUARIOS, "ID_Usuario", uid, "Activo", "No" if activo else "Sí")
+                    sm.log_action(st.session_state.user["Nombre"], "Desactivar usuario" if activo else "Activar usuario", "Usuario", uid, u.get("Correo", ""))
+                    st.rerun()
+            if b3.button("🗑️ Eliminar", use_container_width=True):
+                if uid == st.session_state.user["ID_Usuario"]:
+                    st.error("No puedes eliminarte a ti misma.")
+                else:
+                    st.session_state.borrar_uid = uid
+            if b4.button("🔄 Restablecer contraseña", use_container_width=True):
+                nueva = sm.generate_password()
+                sm.update_cell_by_id(C.HOJA_USUARIOS, "ID_Usuario", uid, "Password", nueva)
+                sm.log_action(st.session_state.user["Nombre"], "Restablecer contraseña", "Usuario", uid, u.get("Correo", ""))
+                st.success(f"Nueva contraseña de {u.get('Nombre','')}: {nueva}")
+
+            roles = C.ROLES
+            rol_actual = u.get("Rol", "")
+            nuevo_rol = b5.selectbox("Rol", roles, index=roles.index(rol_actual) if rol_actual in roles else 0, key=f"rol_{uid}", label_visibility="collapsed")
+            if b6.button("💾 Guardar rol", use_container_width=True):
+                if uid == st.session_state.user["ID_Usuario"]:
+                    st.error("No puedes cambiar tu propio rol.")
+                else:
+                    sm.update_cell_by_id(C.HOJA_USUARIOS, "ID_Usuario", uid, "Rol", nuevo_rol)
+                    sm.log_action(st.session_state.user["Nombre"], "Cambiar rol", "Usuario", uid, u.get("Correo", ""))
+                    st.rerun()
+
+        borrar = st.session_state.get("borrar_uid")
+        if borrar:
+            u = next((x for x in users if x.get("ID_Usuario") == borrar), None)
+            if u:
+                st.warning(f"¿Eliminar a {u.get('Nombre','')} definitivamente?")
+                c1, c2 = st.columns(2)
+                if c1.button("Sí, eliminar", type="primary"):
+                    sm.get_client().table("usuarios").delete().eq("id_usuario", borrar).execute()
+                    sm.log_action(st.session_state.user["Nombre"], "Eliminar usuario", "Usuario", borrar, u.get("Correo", ""))
+                    st.session_state.borrar_uid = None
+                    st.rerun()
+                if c2.button("Cancelar"):
+                    st.session_state.borrar_uid = None
+                    st.rerun()
 
     st.markdown("### Agregar Solicitante")
     with st.form("add_user"):
@@ -1574,7 +1631,6 @@ def pm_usuarios():
             sm.append_row(C.HOJA_USUARIOS, [uid, nombre, correo, telefono, area, rol, "Sí", pwd])
             sm.log_action(st.session_state.user["Nombre"], "Agregar usuario", "Usuario", uid, nombre)
 
-            
             notif.notify_new_user(correo, nombre, pwd)
             notif.notify_new_user("mgarduno@imemsa.com.mx", nombre, pwd, admin_copy=True, user_email=correo)
 
@@ -1587,29 +1643,6 @@ def pm_usuarios():
             </div>
             """, unsafe_allow_html=True)
 
-    
-    st.markdown("### 🔄 Restablecer Contraseña")
-    with st.form("reset_pwd"):
-        reset_email = st.text_input("Correo del usuario")
-        reset_submit = st.form_submit_button("🔄 Generar nueva contraseña")
-
-    if reset_submit and reset_email:
-        target_user = sm.find_user_by_email(reset_email)
-        if not target_user:
-            st.error("Correo no encontrado.")
-        else:
-            new_pwd = sm.generate_password()
-            sm.update_cell_by_id(C.HOJA_USUARIOS, "ID_Usuario",
-                                  target_user["ID_Usuario"], "Password", new_pwd)
-            sm.log_action(st.session_state.user["Nombre"], "Reset contraseña",
-                          "Usuario", target_user["ID_Usuario"], reset_email)
-            st.success(f"✅ Nueva contraseña generada para {target_user.get('Nombre', '')}.")
-            st.markdown(f"""
-            <div class="info-box">
-                🔑 <strong>Nueva contraseña:</strong> <code>{new_pwd}</code><br>
-                <em>Comparte esta contraseña al usuario de forma segura.</em>
-            </div>
-            """, unsafe_allow_html=True)
 
 
 
