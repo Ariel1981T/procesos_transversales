@@ -359,54 +359,100 @@ def page_inicio():
                           and sm.remaining_business_days(a.get("Fecha_Limite", "")) < 0]
     at_risk = [a for a in avances if a.get("Estatus") == "Activa"
                and 0 <= sm.remaining_business_days(a.get("Fecha_Limite", "")) <= C.DIAS_ALERTA_AMARILLA]
+    # ---- Filtro del dashboard (por defecto: todos) ----
+    if "dash_filtro" not in st.session_state:
+        st.session_state.dash_filtro = "todos"
+    filtro = st.session_state.dash_filtro
+
+    css = f"""
+    div[class*="st-key-met_"], div[class*="st-key-card_"] {{position: relative !important;}}
+    div[class*="st-key-met_"] div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]),
+    div[class*="st-key-card_"] div[data-testid="stElementContainer"]:has(div[data-testid="stButton"]) {{
+        position: absolute !important; inset: 0 !important; z-index: 10 !important;
+        width: 100% !important; height: 100% !important; margin: 0 !important;}}
+    div[class*="st-key-met_"] div[data-testid="stButton"], div[class*="st-key-met_"] button,
+    div[class*="st-key-card_"] div[data-testid="stButton"], div[class*="st-key-card_"] button {{
+        width: 100% !important; height: 100% !important; opacity: 0 !important; cursor: pointer !important;}}
+    div[class*="st-key-met_"]:hover, div[class*="st-key-card_"]:hover {{transform: translateY(-2px); transition: .15s;}}
+    div.st-key-met_{filtro} {{outline: 3px solid #1E3A8A; outline-offset: 2px; border-radius: 14px;}}
+    """
+    st.markdown("<" + "style>" + css + "</" + "style>", unsafe_allow_html=True)
+
+    def tarjeta_filtro(clave, numero, texto, color=None):
+        with st.container(key=f"met_{clave}"):
+            if color:
+                st.markdown(metric_card(numero, texto, color), unsafe_allow_html=True)
+            else:
+                st.markdown(metric_card(numero, texto), unsafe_allow_html=True)
+            if st.button(" ", key=f"btn_met_{clave}"):
+                # Si se da clic en el filtro que ya está puesto, regresa a "todos"
+                st.session_state.dash_filtro = "todos" if filtro == clave else clave
+                st.rerun()
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        st.markdown(metric_card(len(active), "Procesos Activos"), unsafe_allow_html=True)
+        tarjeta_filtro("activos", len(active), "Procesos Activos")
     with c2:
-        st.markdown(metric_card(len(completed), "Completados", "green"), unsafe_allow_html=True)
+        tarjeta_filtro("completados", len(completed), "Completados", "green")
     with c3:
-        st.markdown(metric_card(len(at_risk), "Actividades en Riesgo", "yellow"), unsafe_allow_html=True)
+        tarjeta_filtro("riesgo", len(at_risk), "Actividades en Riesgo", "yellow")
     with c4:
-        st.markdown(metric_card(len(overdue_activities), "Actividades Vencidas", "red"), unsafe_allow_html=True)
+        tarjeta_filtro("vencidas", len(overdue_activities), "Actividades Vencidas", "red")
 
-    if active:
-        st.markdown('<div class="section-header">📋 Procesos Activos</div>', unsafe_allow_html=True)
-        for inst in active:
-            pct = inst.get("Porcentaje_Avance", 0)
-            try:
-                pct = int(float(str(pct).replace("%", "")))
-            except (ValueError, TypeError):
-                pct = 0
-            folio = inst.get("ID_Instancia", "")
-            nombre = inst.get("Nombre_Instancia", "")
+    ids_riesgo = set(a.get("ID_Instancia") for a in at_risk)
+    ids_vencidas = set(a.get("ID_Instancia") for a in overdue_activities)
+    if filtro == "activos":
+        titulo, lista = "Procesos Activos", active
+    elif filtro == "completados":
+        titulo, lista = "Procesos Completados", completed
+    elif filtro == "riesgo":
+        titulo, lista = "Procesos con Actividades en Riesgo", [i for i in instances if i.get("ID_Instancia") in ids_riesgo]
+    elif filtro == "vencidas":
+        titulo, lista = "Procesos con Actividades Vencidas", [i for i in instances if i.get("ID_Instancia") in ids_vencidas]
+    else:
+        titulo, lista = "Todos los Procesos", instances
 
-            
-            inst_avs = [a for a in avances if a.get("ID_Instancia") == folio
-                        and a.get("Estatus") in ["Activa", "Vencida"]]
-            active_act = inst_avs[0] if inst_avs else None
+    st.markdown(f'<div class="section-header">📋 {titulo}</div>', unsafe_allow_html=True)
+    if filtro != "todos":
+        if st.button("✖ Quitar filtro (ver todos)", key="quitar_filtro"):
+            st.session_state.dash_filtro = "todos"
+            st.rerun()
+    if not lista:
+        st.info("No hay procesos en esta vista.")
 
-            if active_act:
-                remaining = sm.remaining_business_days(active_act.get("Fecha_Limite", ""))
-                if remaining < 0:
-                    sem = "red"
-                    days_html = days_badge(remaining)
-                elif remaining <= C.DIAS_ALERTA_AMARILLA:
-                    sem = "yellow"
-                    days_html = days_badge(remaining)
-                else:
-                    sem = "green"
-                    days_html = days_badge(remaining)
-                act_info = (
-                    f'{sem_dot(sem)} '
-                    f'Actividad activa: <strong>{active_act.get("Actividad","")}</strong>'
-                    f' &nbsp;·&nbsp; Resp: {avatar(active_act.get("Responsable",""), 28)}'
-                    f'<span style="font-size:.82rem;">{active_act.get("Responsable","")}</span>'
-                    f' &nbsp;{days_html}'
-                )
+    for inst in lista:
+        pct = inst.get("Porcentaje_Avance", 0)
+        try:
+            pct = int(float(str(pct).replace("%", "")))
+        except (ValueError, TypeError):
+            pct = 0
+        folio = inst.get("ID_Instancia", "")
+        nombre = inst.get("Nombre_Instancia", "")
+
+        inst_avs = [a for a in avances if a.get("ID_Instancia") == folio
+                    and a.get("Estatus") in ["Activa", "Vencida"]]
+        active_act = inst_avs[0] if inst_avs else None
+
+        if active_act:
+            remaining = sm.remaining_business_days(active_act.get("Fecha_Limite", ""))
+            if remaining < 0:
+                sem = "red"
+            elif remaining <= C.DIAS_ALERTA_AMARILLA:
+                sem = "yellow"
             else:
-                act_info = '<span style="color:var(--color-text-tertiary);">Sin actividad activa</span>'
+                sem = "green"
+            days_html = days_badge(remaining)
+            act_info = (
+                f'{sem_dot(sem)} '
+                f'Actividad activa: <strong>{active_act.get("Actividad","")}</strong>'
+                f' &nbsp;·&nbsp; Resp: {avatar(active_act.get("Responsable",""), 28)}'
+                f'<span style="font-size:.82rem;">{active_act.get("Responsable","")}</span>'
+                f' &nbsp;{days_html}'
+            )
+        else:
+            act_info = '<span style="color:var(--color-text-tertiary);">Sin actividad activa</span>'
 
+        with st.container(key=f"card_{folio}"):
             st.markdown(
                 f'<div class="process-card">'
                 f'<div style="display:flex;justify-content:space-between;align-items:flex-start;">'
@@ -427,11 +473,11 @@ def page_inicio():
                 f'</div>',
                 unsafe_allow_html=True,
             )
-            if st.button("Ver actividades →", key=f"ver_{folio}", use_container_width=False):
+            if st.button(" ", key=f"ver_{folio}"):
                 st.session_state.selected_instance = folio
                 st.session_state.page = "ver_instancia"
                 st.rerun()
-
+   
 
 
 def page_mis_tareas():
