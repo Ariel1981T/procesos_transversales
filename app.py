@@ -1935,6 +1935,8 @@ def main():
     navigation()
 
     page = st.session_state.page
+    if page != "ver_instancia":
+    st.session_state.prev_page = page
     if page == "inicio":
         page_inicio()
     elif page == "mis_tareas":
