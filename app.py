@@ -374,7 +374,7 @@ def page_inicio():
     div[class*="st-key-card_"] div[data-testid="stButton"], div[class*="st-key-card_"] button {{
         width: 100% !important; height: 100% !important; opacity: 0 !important; cursor: pointer !important;}}
     div[class*="st-key-met_"]:hover, div[class*="st-key-card_"]:hover {{transform: translateY(-2px); transition: .15s;}}
-    div.st-key-met_{filtro} {{outline: 3px solid #1E3A8A; outline-offset: 2px; border-radius: 14px;}}
+    div.st-key-met_{filtro} [data-testid="stMarkdownContainer"] > div:first-child {{box-shadow: 0 0 0 3px #1E3A8A !important;}}
     """
     st.markdown("<" + "style>" + css + "</" + "style>", unsafe_allow_html=True)
 
