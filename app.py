@@ -1925,6 +1925,143 @@ def page_calendario():
     chart_height = max(450, all_acts_count * 30 + 180)
     components.html(gantt_html, height=chart_height, scrolling=True)
 
+def page_tablero():
+    import datetime as dt
+    import numpy as np
+    import pandas as pd
+    import altair as alt
+
+    if st.session_state.user.get("Rol") not in ("PM", "Admin"):
+        st.warning("Solo el administrador puede ver el tablero.")
+        return
+
+    st.markdown("## 📊 Tablero de procesos transversales")
+    st.caption(f"Actualizado: {dt.date.today().strftime('%d/%m/%Y')}")
+
+    avance = pd.DataFrame(sm.get_all_records(C.HOJA_AVANCE))
+    instancias = pd.DataFrame(sm.get_all_records(C.HOJA_INSTANCIAS))
+    plantillas = pd.DataFrame(sm.get_all_records(C.HOJA_PLANTILLAS))
+    if avance.empty or instancias.empty:
+        st.info("Todavía no hay procesos para mostrar.")
+        return
+
+    instancias = instancias[instancias["Estatus"] != "Cancelado"]
+
+    # Elegir plantilla (cada plantilla tiene sus propias actividades)
+    nombres_tpl = dict(zip(plantillas["ID_Plantilla"], plantillas["Nombre"])) if not plantillas.empty else {}
+    tpl_ids = [t for t in instancias["ID_Plantilla"].unique() if t]
+    tpl = st.selectbox("Proceso", tpl_ids, format_func=lambda t: nombres_tpl.get(t, t))
+    ver = st.radio("Mostrar", ["Activos", "Todos"], horizontal=True)
+
+    inst = instancias[instancias["ID_Plantilla"] == tpl].sort_values("ID_Instancia")
+    if ver == "Activos":
+        inst = inst[inst["Estatus"] == "En Proceso"]
+    if inst.empty:
+        st.info("No hay procesos con ese filtro.")
+        return
+    folios = list(inst["ID_Instancia"])
+    nombre_inst = dict(zip(inst["ID_Instancia"], inst["Nombre_Instancia"]))
+
+    df = avance[avance["ID_Instancia"].isin(folios)].copy()
+    df["Num"] = pd.to_numeric(df["Numero_Actividad"], errors="coerce")
+    hoy = pd.Timestamp(dt.date.today())
+    lim = pd.to_datetime(df["Fecha_Limite"], errors="coerce")
+    cie = pd.to_datetime(df["Fecha_Cierre"], errors="coerce")
+
+    # Calificación: 4 a tiempo, 3 en curso, 2 atrasada, 1 finalizada excedida, 0 pendiente
+    def calificar(est, l, c):
+        if est == "Completada":
+            return 1 if (pd.notna(l) and pd.notna(c) and c > l) else 4
+        if est == "Pendiente" or est == "":
+            return 0
+        if est == "Vencida" or (pd.notna(l) and hoy > l):
+            return 2
+        return 3
+
+    df["Cal"] = [calificar(e, l, c) for e, l, c in zip(df["Estatus"], lim, cie)]
+    df["Exc"] = [
+        int(np.busday_count(l.date(), c.date())) if (k == 1 and pd.notna(l) and pd.notna(c)) else 0
+        for k, l, c in zip(df["Cal"], lim, cie)
+    ]
+
+    # ---------- Tarjetas ----------
+    todas = instancias[instancias["ID_Plantilla"] == tpl]
+    c1, c2, c3 = st.columns(3)
+    c1.metric("🟡 Activos", int((todas["Estatus"] == "En Proceso").sum()))
+    c2.metric("🟢 Finalizados", int((todas["Estatus"] == "Completado").sum()))
+    c3.metric("🔴 Actividades atrasadas", int((df["Cal"] == 2).sum()))
+
+    # ---------- Estatus general ----------
+    st.markdown("### Estatus general")
+    filas = []
+    for f in folios:
+        d = df[df["ID_Instancia"] == f]
+        total = len(d) or 1
+        a_tiempo = int((d["Cal"] == 4).sum())
+        excedida = int((d["Cal"] == 1).sum())
+        filas.append({
+            "Folio": f,
+            "Pedido": nombre_inst.get(f, ""),
+            "Avance": round((a_tiempo + excedida) / total * 100),
+            "A tiempo": a_tiempo,
+            "Excedida": excedida,
+            "Finalizadas": a_tiempo + excedida,
+            "En curso": int((d["Cal"] == 3).sum()),
+            "Atrasadas": int((d["Cal"] == 2).sum()),
+        })
+    general = pd.DataFrame(filas)
+    st.dataframe(
+        general, hide_index=True,
+        column_config={"Avance": st.column_config.ProgressColumn("Avance", format="%d%%", min_value=0, max_value=100)},
+    )
+
+    # ---------- Gráfica ----------
+    graf = general.melt(id_vars=["Folio"], value_vars=["A tiempo", "Excedida", "En curso", "Atrasadas"],
+                        var_name="Estado", value_name="Actividades")
+    colores = alt.Scale(domain=["A tiempo", "Excedida", "En curso", "Atrasadas"],
+                        range=["#28a745", "#F4A6A6", "#ffc107", "#C41E2E"])
+    chart = alt.Chart(graf).mark_bar().encode(
+        y=alt.Y("Folio:N", sort=folios, title=None),
+        x=alt.X("Actividades:Q", title="Actividades"),
+        color=alt.Color("Estado:N", scale=colores, legend=alt.Legend(orient="bottom", title=None)),
+        tooltip=["Folio", "Estado", "Actividades"],
+    ).properties(height=max(120, 35 * len(folios)))
+    st.altair_chart(chart)
+
+    # ---------- Detalle de actividades ----------
+    st.markdown("### Detalle de actividades por pedido")
+    st.markdown(
+        "🟢 Finalizado &nbsp; 🟡 En curso &nbsp; 🔴 Atrasado &nbsp; "
+        "<span style='color:#F4A6A6'>●</span> Finalizado excedido &nbsp; ⚪ Pendiente",
+        unsafe_allow_html=True,
+    )
+    color_cal = {4: "#28a745", 3: "#ffc107", 2: "#C41E2E", 1: "#F4A6A6", 0: "#E0E0E0"}
+    acts = (df.sort_values("Num").drop_duplicates("Num")[["Num", "Actividad", "Dias_Teoricos", "Responsable"]])
+
+    th = "padding:6px;border-bottom:2px solid #0D2B6E;font-size:12px;"
+    td = "padding:4px 6px;border-bottom:1px solid #eee;font-size:12px;"
+    html = "<div style='overflow-x:auto'><table style='border-collapse:collapse;width:100%'><tr>"
+    html += f"<th style='{th}'>#</th><th style='{th}text-align:left'>Actividad</th><th style='{th}'>Días</th>"
+    for f in folios:
+        html += f"<th style='{th}' title='{nombre_inst.get(f, '')}'>{f.split('-')[-1]}</th>"
+    html += f"<th style='{th}text-align:left'>Responsable</th></tr>"
+    for _, a in acts.iterrows():
+        html += f"<tr><td style='{td}text-align:center'>{int(a['Num']) if pd.notna(a['Num']) else ''}</td>"
+        html += f"<td style='{td}'>{a['Actividad']}</td><td style='{td}text-align:center'>{a['Dias_Teoricos']}</td>"
+        for f in folios:
+            r = df[(df["ID_Instancia"] == f) & (df["Num"] == a["Num"])]
+            if r.empty:
+                html += f"<td style='{td}'></td>"
+                continue
+            k, exc = int(r["Cal"].iloc[0]), int(r["Exc"].iloc[0])
+            punto = f"<span style='display:inline-block;width:13px;height:13px;border-radius:50%;background:{color_cal[k]}'></span>"
+            extra = f" <b style='color:#C41E2E'>{exc}</b>" if exc > 0 else ""
+            html += f"<td style='{td}text-align:center'>{punto}{extra}</td>"
+        html += f"<td style='{td}'>{a['Responsable']}</td></tr>"
+    html += "</table></div>"
+    st.markdown(html, unsafe_allow_html=True)
+    st.caption("El número rojo junto al punto son los días hábiles excedidos. Pasa el mouse sobre el folio para ver el pedido.")
+
 
 def main():
     if not st.session_state.logged_in:
