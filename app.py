@@ -2096,6 +2096,8 @@ def main():
         page_cambiar_pwd()
     elif page == "calendario":
         page_calendario()
+    elif page == "tablero":
+        page_tablero()
     else:
         page_inicio()
 
