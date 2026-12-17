@@ -314,6 +314,10 @@ def navigation():
             if st.button("👔  Panel PM", use_container_width=True, key="nav_pm_panel"):
                 st.session_state.page = "pm_panel"
                 st.rerun()
+            
+            if st.button("📊  Tablero", use_container_width=True, key="nav_tablero"):
+                st.session_state.page = "tablero"
+                st.rerun()
 
         if rol == "Admin":
             if st.button("⚙️  Admin", use_container_width=True, key="nav_admin"):
