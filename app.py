@@ -319,12 +319,6 @@ def navigation():
             st.session_state.page = "tablero"
             st.rerun()
 
-        # Botón del tablero para los demás usuarios
-        if puede_ver_tablero() and rol not in ["PM", "Admin"]:
-            if st.button("📊  Tablero", use_container_width=True, key="nav_tablero_extra"):
-                st.session_state.page = "tablero"
-                st.rerun()
-
         if rol == "Admin":
             if st.button("⚙️  Admin", use_container_width=True, key="nav_admin"):
                 st.session_state.page = "admin"
