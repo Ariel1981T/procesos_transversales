@@ -2075,45 +2075,171 @@ def page_tablero():
     st.markdown(html, unsafe_allow_html=True)
     st.caption("El número rojo junto al punto son los días hábiles excedidos. Pasa el mouse sobre el folio para ver el pedido.")
 
-    # ---------- Exportar a Excel ----------
-    from openpyxl.styles import PatternFill, Font, Alignment
-    etiqueta = {4: "Finalizado", 3: "En curso", 2: "Atrasado", 1: "Finalizado excedido", 0: "Pendiente"}
-    relleno = {k: PatternFill("solid", fgColor=v.replace("#", "")) for k, v in color_cal.items()}
+        # ---------- Exportar a Excel ----------
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+    from openpyxl.formatting.rule import DataBarRule
+    from openpyxl.utils import get_column_letter
+
+    AZUL, AZUL_TXT = "0D2B6E", "1F5FA8"
+    VERDE_CLARO, ROSA_CLARO, AMARILLO = "C6EFCE", "FCE4D6", "FFFF00"
+    lin = Side(style="dotted", color="808080")
+    borde = Border(left=lin, right=lin, top=lin, bottom=lin)
+    centro = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    f_titulo = Font(name="Consolas", bold=True, size=14, color="000000")
+    f_sub = Font(name="Consolas", bold=True, size=10, color="000000")
+    f_seccion = Font(name="Consolas", bold=True, size=11, color=AZUL_TXT)
+    f_enc = Font(name="Consolas", bold=True, size=10, color="000000")
+    f_txt = Font(name="Consolas", size=10, color=AZUL_TXT)
+    f_num = Font(name="Consolas", size=10, color="000000")
+
+    def celda(ws, fila, col, valor="", font=f_num, fill=None, align=centro, borde_on=True):
+        c = ws.cell(row=fila, column=col, value=valor)
+        c.font = font
+        c.alignment = align
+        if fill:
+            c.fill = PatternFill("solid", fgColor=fill)
+        if borde_on:
+            c.border = borde
+        return c
+
+    def unir(ws, fila, col1, col2):
+        if col2 > col1:
+            ws.merge_cells(start_row=fila, start_column=col1, end_row=fila, end_column=col2)
+            for cc in range(col1, col2 + 1):
+                ws.cell(row=fila, column=cc).border = borde
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "TABLERO"
+    ws.sheet_view.showGridLines = False
+    n = len(folios)
+    col_resp = 4 + 2 * n  # columnas: B #, C actividad, D días, luego 2 por pedido, luego responsable
+    ws.column_dimensions["A"].width = 2
+    ws.column_dimensions["B"].width = 7
+    ws.column_dimensions["C"].width = 48
+    ws.column_dimensions["D"].width = 10
+    for i in range(n):
+        ws.column_dimensions[get_column_letter(4 + 2 * i + 1)].width = 13
+        ws.column_dimensions[get_column_letter(4 + 2 * i + 2)].width = 13
+    ws.column_dimensions[get_column_letter(col_resp + 1)].width = 40
+
+    # Encabezado
+    celda(ws, 2, 2, "INDUSTRIA MEXICANA DE EQUIPO MARINO SA DE CV", f_titulo, align=Alignment(), borde_on=False)
+    celda(ws, 3, 2, "TABLERO - ESTATUS DE LOS PEDIDOS DEL PROCESO TRANSVERSAL", f_sub, align=Alignment(), borde_on=False)
+    celda(ws, 4, 2, f"ACTUALIZADO: {dt.date.today().strftime('%d/%m/%y')}", f_sub, align=Alignment(), borde_on=False)
+
+    # Cuadro PEDIDOS (Activos / Finalizados)
+    cp = 5
+    celda(ws, 5, cp, "PEDIDOS", f_enc)
+    unir(ws, 5, cp, cp + 1)
+    celda(ws, 6, cp, "Activos", f_num, AMARILLO)
+    celda(ws, 6, cp + 1, "Finalizados", f_num, VERDE_CLARO)
+    celda(ws, 7, cp, int((todas["Estatus"] == "En Proceso").sum()), f_enc)
+    celda(ws, 7, cp + 1, int((todas["Estatus"] == "Completado").sum()), f_enc)
+
+    # Estatus general
+    celda(ws, 7, 2, "ESTATUS GENERAL DE LOS PEDIDOS", f_seccion, align=Alignment(), borde_on=False)
+    fila = 8
+    c_av, c_at, c_ex, c_fin = cp, cp + 1, cp + 2, cp + 3
+    celda(ws, fila, 2, "PEDIDO", f_enc)
+    unir(ws, fila, 2, c_av - 1)
+    celda(ws, fila, c_av, "AVANCE", f_enc)
+    celda(ws, fila, c_at, "✅ A tiempo", f_enc, VERDE_CLARO)
+    celda(ws, fila, c_ex, "⚠️ Excedida", f_enc, ROSA_CLARO)
+    celda(ws, fila, c_fin, "Finalizado", f_enc)
+    primera = fila + 1
+    for _, g in general.iterrows():
+        fila += 1
+        celda(ws, fila, 2, f"{g['Folio']}  {g['Pedido']}", f_txt, align=Alignment(vertical="center"))
+        unir(ws, fila, 2, c_av - 1)
+        c = celda(ws, fila, c_av, g["Avance"] / 100, f_num)
+        c.number_format = "0%"
+        celda(ws, fila, c_at, g["A tiempo"] or "-", f_num)
+        celda(ws, fila, c_ex, g["Excedida"] or "-", f_num)
+        celda(ws, fila, c_fin, g["Finalizadas"] or "-", f_num)
+    if fila >= primera:
+        rango = f"{get_column_letter(c_av)}{primera}:{get_column_letter(c_av)}{fila}"
+        ws.conditional_formatting.add(rango, DataBarRule(start_type="num", start_value=0, end_type="num",
+                                                          end_value=1, color="7EC8E3"))
+
+    # Código de colores
+    fila += 2
+    celda(ws, fila, 2, "CODIGO DE COLORES PARA DETALLE DE ACTIVIDADES POR PEDIDO", f_seccion, align=Alignment(), borde_on=False)
+    fila += 1
+    celda(ws, fila, 2, "Color", f_enc)
+    celda(ws, fila, 3, "Estatus", f_enc)
+    for k, texto in [(4, "Finalizado"), (3, "En curso"), (2, "Atrasado"), (1, "Finalizado Excedido"), (0, "Pendiente")]:
+        fila += 1
+        celda(ws, fila, 2, "●", Font(name="Arial", size=14, color=color_cal[k].replace("#", "")))
+        celda(ws, fila, 3, texto, Font(name="Consolas", bold=True, size=10, color=AZUL_TXT), align=Alignment(vertical="center"))
+
+    # Detalle de actividades
+    fila += 2
+    celda(ws, fila, 2, "DETALLE DE ACTIVIDADES POR PEDIDO", f_seccion, align=Alignment(), borde_on=False)
+    fila += 1
+    for i, f in enumerate(folios):
+        col = 5 + 2 * i
+        celda(ws, fila, col, f, Font(name="Consolas", size=9, color="000000"))
+        unir(ws, fila, col, col + 1)
+        celda(ws, fila + 1, col, nombre_inst.get(f, ""), Font(name="Consolas", size=9, color="000000"), "FFFF99")
+        unir(ws, fila + 1, col, col + 1)
+    ws.row_dimensions[fila + 1].height = 42
+    fila += 2
+    celda(ws, fila, 2, "Num. Act.", f_num)
+    celda(ws, fila, 3, "Descripción de la Actividad", f_num)
+    celda(ws, fila, 4, "Cant. Días Asignados", f_num)
+    for i in range(n):
+        celda(ws, fila, 5 + 2 * i, "Status", f_num)
+        celda(ws, fila, 6 + 2 * i, "Días Excedidos", f_num)
+    celda(ws, fila, col_resp + 1, "Responsable", f_num)
+    ws.row_dimensions[fila].height = 30
+    for _, a in acts.iterrows():
+        fila += 1
+        celda(ws, fila, 2, int(a["Num"]) if pd.notna(a["Num"]) else "", f_txt)
+        celda(ws, fila, 3, a["Actividad"], f_txt, align=Alignment(vertical="center", wrap_text=True))
+        celda(ws, fila, 4, a["Dias_Teoricos"], f_txt)
+        for i, f in enumerate(folios):
+            r = df[(df["ID_Instancia"] == f) & (df["Num"] == a["Num"])]
+            if r.empty:
+                celda(ws, fila, 5 + 2 * i, "")
+                celda(ws, fila, 6 + 2 * i, "")
+                continue
+            k, exc = int(r["Cal"].iloc[0]), int(r["Exc"].iloc[0])
+            celda(ws, fila, 5 + 2 * i, "●" if k > 0 else "", Font(name="Arial", size=13, color=color_cal[k].replace("#", "")))
+            if exc > 0:
+                celda(ws, fila, 6 + 2 * i, exc, Font(name="Consolas", bold=True, size=10, color="C41E2E"))
+            elif k in (4, 1):
+                celda(ws, fila, 6 + 2 * i, 0, Font(name="Consolas", size=10, color="BFBFBF"))
+            else:
+                celda(ws, fila, 6 + 2 * i, "")
+        celda(ws, fila, col_resp + 1, a["Responsable"], f_txt, align=Alignment(vertical="center"))
+    ws.freeze_panes = "E1"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+    # Hoja con la base de datos
+    wsb = wb.create_sheet("BASE")
+    base = df[["ID_Instancia", "Numero_Actividad", "Actividad", "Fase", "Responsable", "Dias_Teoricos",
+               "Fecha_Inicio", "Fecha_Limite", "Fecha_Cierre", "Estatus", "Cal", "Exc"]].rename(
+        columns={"Cal": "Calificacion", "Exc": "Dias_Excedidos"})
+    wsb.append(list(base.columns))
+    for c in wsb[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor=AZUL)
+        c.alignment = centro
+    for fila_b in base.itertuples(index=False):
+        wsb.append(list(fila_b))
+    for i, ancho in enumerate([18, 10, 45, 24, 34, 10, 13, 13, 13, 12, 12, 14], start=1):
+        wsb.column_dimensions[get_column_letter(i)].width = ancho
+    wsb.freeze_panes = "A2"
+    wsb.auto_filter.ref = wsb.dimensions
+
     salida = io.BytesIO()
-    with pd.ExcelWriter(salida, engine="openpyxl") as writer:
-        general.to_excel(writer, sheet_name="Estatus general", index=False)
-        hoja = writer.book.create_sheet("Detalle actividades")
-        encabezado = ["#", "Actividad", "Días teóricos"]
-        for f in folios:
-            encabezado += [f"{f} Estatus", f"{f} Días excedidos"]
-        encabezado.append("Responsable")
-        hoja.append(encabezado)
-        for celda in hoja[1]:
-            celda.font = Font(bold=True, color="FFFFFF")
-            celda.fill = PatternFill("solid", fgColor="0D2B6E")
-            celda.alignment = Alignment(wrap_text=True, horizontal="center")
-        for _, a in acts.iterrows():
-            fila = [int(a["Num"]) if pd.notna(a["Num"]) else "", a["Actividad"], a["Dias_Teoricos"]]
-            colores_fila = []
-            for f in folios:
-                r = df[(df["ID_Instancia"] == f) & (df["Num"] == a["Num"])]
-                if r.empty:
-                    fila += ["", ""]
-                    colores_fila.append(None)
-                else:
-                    k, exc = int(r["Cal"].iloc[0]), int(r["Exc"].iloc[0])
-                    fila += [etiqueta[k], exc if exc > 0 else ""]
-                    colores_fila.append(k)
-            fila.append(a["Responsable"])
-            hoja.append(fila)
-            for i, k in enumerate(colores_fila):
-                if k is not None:
-                    hoja.cell(row=hoja.max_row, column=4 + 2 * i).fill = relleno[k]
-        hoja.column_dimensions["B"].width = 45
-        base = df[["ID_Instancia", "Numero_Actividad", "Actividad", "Fase", "Responsable", "Dias_Teoricos",
-                   "Fecha_Inicio", "Fecha_Limite", "Fecha_Cierre", "Estatus", "Cal", "Exc"]].rename(
-            columns={"Cal": "Calificacion", "Exc": "Dias_Excedidos"})
-        base.to_excel(writer, sheet_name="Base", index=False)
+    wb.save(salida)
     st.download_button(
         "⬇️ Descargar tablero en Excel",
         data=salida.getvalue(),
@@ -2121,7 +2247,6 @@ def page_tablero():
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         type="primary",
     )
-
 def main():
     if not st.session_state.logged_in:
         login_page()
