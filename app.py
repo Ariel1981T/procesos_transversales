@@ -1929,14 +1929,12 @@ def page_calendario():
     chart_height = max(450, all_acts_count * 30 + 180)
     components.html(gantt_html, height=chart_height, scrolling=True)
 
-# Correos que pueden ver el tablero (además de los roles Admin y PM)
-TABLERO_CORREOS = ["solivar@equiposeamex.com.mx"]
 
 
 def puede_ver_tablero():
     user = st.session_state.user or {}
     correo = str(user.get("Correo", "")).strip().lower()
-    return correo in TABLERO_CORREOS or user.get("Rol") in ["Admin", "PM"]
+    return True
 
 
 def page_tablero():
