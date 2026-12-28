@@ -320,9 +320,10 @@ def navigation():
                 st.rerun()
 
         if rol == "Admin":
-            if st.button("⚙️  Admin", use_container_width=True, key="nav_admin"):
-                st.session_state.page = "admin"
-                st.rerun()
+            if puede_ver_tablero() and rol not in ["PM", "Admin"]:
+                if st.button("📊  Tablero", use_container_width=True, key="nav_tablero_extra"):
+                    st.session_state.page = "tablero"
+                    st.rerun()
 
         st.markdown('<div class="sidebar-divider"></div>', unsafe_allow_html=True)
 
