@@ -1929,14 +1929,25 @@ def page_calendario():
     chart_height = max(450, all_acts_count * 30 + 180)
     components.html(gantt_html, height=chart_height, scrolling=True)
 
+# Correos que pueden ver el tablero (además de los roles Admin y PM)
+TABLERO_CORREOS = ["solivar@equiposeamex.com.mx"]
+
+
+def puede_ver_tablero():
+    user = st.session_state.user or {}
+    correo = str(user.get("Correo", "")).strip().lower()
+    return correo in TABLERO_CORREOS or user.get("Rol") in ["Admin", "PM"]
+
+
 def page_tablero():
+    import io
     import datetime as dt
     import numpy as np
     import pandas as pd
     import altair as alt
 
-    if st.session_state.user.get("Rol") not in ("PM", "Admin"):
-        st.warning("Solo el administrador puede ver el tablero.")
+    if not puede_ver_tablero():
+        st.warning("No tienes acceso al tablero.")
         return
 
     st.markdown("## 📊 Tablero de procesos transversales")
@@ -2066,6 +2077,52 @@ def page_tablero():
     st.markdown(html, unsafe_allow_html=True)
     st.caption("El número rojo junto al punto son los días hábiles excedidos. Pasa el mouse sobre el folio para ver el pedido.")
 
+    # ---------- Exportar a Excel ----------
+    from openpyxl.styles import PatternFill, Font, Alignment
+    etiqueta = {4: "Finalizado", 3: "En curso", 2: "Atrasado", 1: "Finalizado excedido", 0: "Pendiente"}
+    relleno = {k: PatternFill("solid", fgColor=v.replace("#", "")) for k, v in color_cal.items()}
+    salida = io.BytesIO()
+    with pd.ExcelWriter(salida, engine="openpyxl") as writer:
+        general.to_excel(writer, sheet_name="Estatus general", index=False)
+        hoja = writer.book.create_sheet("Detalle actividades")
+        encabezado = ["#", "Actividad", "Días teóricos"]
+        for f in folios:
+            encabezado += [f"{f} Estatus", f"{f} Días excedidos"]
+        encabezado.append("Responsable")
+        hoja.append(encabezado)
+        for celda in hoja[1]:
+            celda.font = Font(bold=True, color="FFFFFF")
+            celda.fill = PatternFill("solid", fgColor="0D2B6E")
+            celda.alignment = Alignment(wrap_text=True, horizontal="center")
+        for _, a in acts.iterrows():
+            fila = [int(a["Num"]) if pd.notna(a["Num"]) else "", a["Actividad"], a["Dias_Teoricos"]]
+            colores_fila = []
+            for f in folios:
+                r = df[(df["ID_Instancia"] == f) & (df["Num"] == a["Num"])]
+                if r.empty:
+                    fila += ["", ""]
+                    colores_fila.append(None)
+                else:
+                    k, exc = int(r["Cal"].iloc[0]), int(r["Exc"].iloc[0])
+                    fila += [etiqueta[k], exc if exc > 0 else ""]
+                    colores_fila.append(k)
+            fila.append(a["Responsable"])
+            hoja.append(fila)
+            for i, k in enumerate(colores_fila):
+                if k is not None:
+                    hoja.cell(row=hoja.max_row, column=4 + 2 * i).fill = relleno[k]
+        hoja.column_dimensions["B"].width = 45
+        base = df[["ID_Instancia", "Numero_Actividad", "Actividad", "Fase", "Responsable", "Dias_Teoricos",
+                   "Fecha_Inicio", "Fecha_Limite", "Fecha_Cierre", "Estatus", "Cal", "Exc"]].rename(
+            columns={"Cal": "Calificacion", "Exc": "Dias_Excedidos"})
+        base.to_excel(writer, sheet_name="Base", index=False)
+    st.download_button(
+        "⬇️ Descargar tablero en Excel",
+        data=salida.getvalue(),
+        file_name=f"Tablero_{dt.date.today().strftime('%Y-%m-%d')}.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type="primary",
+    )
 
 def main():
     if not st.session_state.logged_in:
